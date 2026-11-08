@@ -100,6 +100,11 @@ DMX-dæmper-input appendes OGSÅ til `~/Documents/DMX-Daemper-Projekt/IDEER.md`.
   Påmindelser (liste "Input", m. deadline) → `{"behandlet":1,"resultat":"⏰ <titel> — <dato>"}`.
 - **📝 Braindump** (#idé #bog #lær — tanker uden handling): Apple Notes via braindump
   → `{"behandlet":1,"resultat":"📝 Gemt i Noter → <kategori>"}`.
+- **📅 Datolog** (#dato — datostemplede observationer: km-stand, "første fyr i pejsen", målinger):
+  noten ER selve loggen og vises på Skriv → Datoer i bogen. Finsortér (projekt hvis oplagt, fx
+  Motorcykel ved km-stand) → `{"behandlet":1,"resultat":"📅 I datologgen"}`. Status forbliver
+  `aaben`, levér IKKE videre, opret intet issue — medmindre noten OGSÅ beder om handling
+  (deadline/#tag), så gør begge dele.
 - **📌 Resten** (beslutninger/tanker til Thomas): finsortér →
   `{"behandlet":1,"resultat":"📌 Sorteret — kræver din stillingtagen"}`; nævn i opsummeringen.
 
