@@ -56,7 +56,7 @@ Påmindelses-liste (`liste`-feltet; disse er delte lister):
 tell application "Reminders" to make new reminder in list "<liste>" with properties {name:"<titel uden #tags>", body:"Hoved #<id>"}
 ```
 (Kør via `osascript <scriptfil>` — inline `osascript -e` fejler tit med dansk tekst.)
-`#morgen` leveres IKKE her — den vises automatisk på morgen-checklisten (API `/api/hoved/morgen`).
+`#morgen`, `#eftermiddag`, `#aften` og `#weekend` leveres IKKE her — de vises automatisk på den tilsvarende liste i Thomas Checklist (API `/api/hoved/morgen?liste=…`).
 → `{"behandlet":1,"resultat":"📤 → Påmindelser-listen <liste>"}`. I skyen: lad stå, sig det.
 
 ### 🔎 SLÅ OP (`slaaop` — "slå op …", "find …", "hvad koster/hedder/hvor ligger …")
