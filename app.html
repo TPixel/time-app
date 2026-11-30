@@ -940,7 +940,7 @@ textarea::placeholder{color:var(--mut)}
       </div>
       <div class="s-row">
         <div><div class="s-lbl">Mindsteløn</div><div class="s-desc">Kr. pr. uge (40 timer)</div></div>
-        <input class="s-inp" type="number" id="s-ugelon" value="10380" style="width:160px;text-align:right" oninput="opdaterLonTotal();autoGemProd()">
+        <input class="s-inp" type="number" id="s-ugelon" value="" placeholder="Indtast ugeløn" style="width:160px;text-align:right" oninput="opdaterLonTotal();autoGemProd()">
       </div>
       <div class="s-row">
         <div><div class="s-lbl">Personligt tillæg</div><div class="s-desc">Erfaring, kørekort, DMX mm. kr/uge</div></div>
@@ -959,7 +959,7 @@ textarea::placeholder{color:var(--mut)}
       </div>
       <div class="s-row" id="lon-total-row">
         <div><div class="s-lbl">Samlet ugeløn</div><div class="s-desc" id="lon-total-desc">OT beregnes på mindsteløn §3</div></div>
-        <div style="font-family:'Tahoma',sans-serif;font-size:22px;font-weight:bold;color:var(--grn)" id="lon-total">10.380 kr.</div>
+        <div style="font-family:'Tahoma',sans-serif;font-size:22px;font-weight:bold;color:var(--grn)" id="lon-total">0 kr.</div>
       </div>
       <div class="s-row">
         <div><div class="s-lbl">Normaldagsløn</div><div class="s-desc" id="daglon-desc">8t/dag (normal uge §4)</div></div>
@@ -1101,7 +1101,7 @@ const KVARTER = [0, 15, 30, 45];
 let aktivDag    = new Date();
 let ugeOffset   = 0;
 let knapper     = { v:false, u:false, f:false, p:false, h:false, r:false, e:false, møde:0, varsletTimer:0 };
-let cfg         = { navn:'', email:'', prod:'', selskab:'', ugelon:10380, pers:0, tillæg:false, model:'5dag', fridag:'fre', dagLon:0, diaet:597 };
+let cfg         = { navn:'', email:'', prod:'', selskab:'', ugelon:0, pers:0, tillæg:false, model:'5dag', fridag:'fre', dagLon:0, diaet:597 };
 let produktioner  = [];   // Array af cfg-objekter
 let aktivProdId   = null; // ID for aktiv produktion
 let otVis         = false; // OT breakdown åben/lukket
@@ -1542,7 +1542,7 @@ function gemProduktionerStore() {
 }
 
 function nyProduktion() {
-  const nyt = { id: genId(), navn: cfg.navn || '', email: cfg.email || '', prod: 'Ny produktion', selskab: '', ugelon: 10380, pers: 0, tillæg: false, model: '5dag', fridag: 'fre' };
+  const nyt = { id: genId(), navn: cfg.navn || '', email: cfg.email || '', prod: 'Ny produktion', selskab: '', ugelon: 0, pers: 0, tillæg: false, model: '5dag', fridag: 'fre' };
   produktioner.push(nyt);
   gemProduktionerStore();
   skiftProduktion(nyt.id);
@@ -1558,7 +1558,7 @@ function skiftProduktion(id) {
   const p = produktioner.find(p => p.id === id);
   // Nulstil ALLE per-produktions-felter FØR spread, så intet bløder fra forrige
   // produktion (ældre produktioner mangler fx selskab/diaet/talsmand/arbjmrep)
-  if (p) cfg = { ...cfg, navn:'', email:'', prod:'', selskab:'', ugelon:10380, pers:0,
+  if (p) cfg = { ...cfg, navn:'', email:'', prod:'', selskab:'', ugelon:0, pers:0,
     tillæg:false, model:'5dag', fridag:'fre', dagLon:0, diaet:597,
     talsmand:false, arbjmrep:false, skjult:false, ...p };
   indlæsCfgIForm();
@@ -1622,7 +1622,7 @@ function indlæsCfgIForm() {
   document.getElementById('s-email').value  = cfg.email || '';
   document.getElementById('s-prod').value    = cfg.prod    || '';
   document.getElementById('s-selskab').value = cfg.selskab || '';
-  document.getElementById('s-ugelon').value  = cfg.ugelon  || 10380;
+  document.getElementById('s-ugelon').value  = cfg.ugelon  || '';
   document.getElementById('s-pers').value   = cfg.pers   || 0;
   const sd = document.getElementById('s-diaet');
   if (sd) sd.value = cfg.diaet || 597;
@@ -1672,12 +1672,12 @@ function hentCfg() {
     try {
       const gammel = JSON.parse(localStorage.getItem('faf-cfg'));
       const første = { id: genId(), navn: gammel?.navn||'', email: gammel?.email||'', prod: gammel?.prod||'Min første produktion',
-        ugelon: gammel?.ugelon||10380, pers: gammel?.pers||0, tillæg: gammel?.tillæg||false,
+        ugelon: gammel?.ugelon||0, pers: gammel?.pers||0, tillæg: gammel?.tillæg||false,
         model: gammel?.model||'5dag', fridag: gammel?.fridag||'fre' };
       produktioner.push(første);
       gemProduktionerStore();
     } catch {
-      const første = { id: genId(), navn: '', email: '', prod: 'Min første produktion', ugelon: 10380, pers: 0, tillæg: false, model: '5dag', fridag: 'fre' };
+      const første = { id: genId(), navn: '', email: '', prod: 'Min første produktion', ugelon: 0, pers: 0, tillæg: false, model: '5dag', fridag: 'fre' };
       produktioner.push(første);
       gemProduktionerStore();
     }
@@ -1765,7 +1765,7 @@ function migrerGamleDage() {
 }
 
 function opdaterLonTotal() {
-  const base   = parseFloat(document.getElementById('s-ugelon').value) || 10380;
+  const base   = parseFloat(document.getElementById('s-ugelon').value) || 0;
   const pers   = parseFloat(document.getElementById('s-pers').value) || 0;
   const total  = base + pers;
   const tillæg = cfg.tillæg;
@@ -1799,7 +1799,7 @@ function gemAktivProdStille() {
   cfg.email  = f('s-email').value.trim();
   cfg.prod    = f('s-prod').value.trim();
   cfg.selskab = f('s-selskab').value.trim();
-  cfg.ugelon  = parseFloat(f('s-ugelon').value) || 10380;
+  cfg.ugelon  = parseFloat(f('s-ugelon').value) || 0;
   cfg.pers   = parseFloat(f('s-pers').value) || 0;
   const frEl = f('s-fridag'); if (frEl) cfg.fridag = frEl.value;
   const dEl = f('s-diaet');

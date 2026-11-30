@@ -6,3 +6,6 @@ goatcounter-snippet.html
 # Claude Code arbejdsmapper (må ikke deployes) — men skills versioneres
 .claude/*
 !.claude/skills/
+
+# Hoved-arbejdsfiler fra "kør hoved" (lokale, må ikke committes)
+.hoved-*.json
