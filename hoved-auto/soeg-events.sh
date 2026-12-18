@@ -49,7 +49,15 @@ while IFS=$'\t' read -r FID FTYPE FNAVN; do
     echo '[{"titel":"…","sted":"…","dato":"ÅÅÅÅ-MM-DD","url":"…","kilde":"…"}]'
     echo "Højst 15 events (de nærmeste først), kun dato >= $IDAG, kun events du faktisk fandt på nettet (gæt aldrig datoer)."
     echo "kilde = sitet du fandt det på (fx vega.dk). Tomt array [] hvis intet findes."
-  } | "$CLAUDE_BIN" -p --model sonnet --allowedTools "WebSearch,WebFetch" > "$TMP/svar.txt" 2>/dev/null
+  } | "$CLAUDE_BIN" -p --model sonnet --allowedTools "WebSearch,WebFetch" > "$TMP/svar.txt" 2>"$TMP/fejl.txt"
+  if [ ! -s "$TMP/svar.txt" ]; then
+    echo "  ⚠️ intet svar fra claude: $(head -c 300 "$TMP/fejl.txt" | tr '\n' ' ')"
+    if grep -qi 'authenticate\|not logged in\|time limit' "$TMP/fejl.txt"; then
+      echo "❌ claude er logget ud — kør 'claude auth login' i Terminal (eller 'claude setup-token' til ubemandede kørsler), og kør scriptet igen"
+      osascript -e 'display notification "Kør »claude auth login« i Terminal, så event-søgningen virker igen." with title "Paperhead: Events kan ikke søges (claude logget ud)"' 2>/dev/null || true
+      exit 2
+    fi
+  fi
 
   /usr/bin/python3 - "$TMP/svar.txt" "$FID" "$IDAG" > "$TMP/post.json" <<'PY'
 import json,re,sys
