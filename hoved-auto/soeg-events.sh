@@ -3,7 +3,8 @@
 # Henter de fulgte (bands/spillesteder/museer/restauranter/popups) fra /api/foelger,
 # beder claude CLI søge nettet efter kommende events pr. fulgt, og POSTer fundene
 # til /api/events — workeren dedupper på titel+dato+sted, så scriptet kan køres igen og igen.
-# Kør manuelt: ./soeg-events.sh   (endnu ikke koblet på launchd)
+# Kør manuelt: ./soeg-events.sh — eller automatisk hver morgen via launchd (install-events.sh).
+# Log: ~/Library/Logs/hoved-events.log
 API="https://lightcrew-api.thomas-5c5.workers.dev"
 # API'et er privat — nøglefil som synk-kontakter.sh (samme nøgle som worker-secret KONTAKT_NOEGLE)
 NOEGLE_FIL="$HOME/.config/hoved/noegle"
@@ -11,6 +12,7 @@ NOEGLE_FIL="$HOME/.config/hoved/noegle"
 NOEGLE=$(cat "$NOEGLE_FIL")
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 IDAG=$(date +%F)
+echo "=== $(date '+%F %T') søg events ==="
 
 curl -s "$API/api/foelger" -H "Authorization: Bearer $NOEGLE" > "$TMP/foelger.json" || { echo "❌ Kunne ikke hente de fulgte"; exit 1; }
 ANTAL=$(/usr/bin/python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$TMP/foelger.json" 2>/dev/null)
@@ -27,6 +29,8 @@ if [ -z "$CLAUDE_BIN" ]; then
     [ -x "$c" ] && CLAUDE_BIN="$c" && break
   done
 fi
+# Fast sti (~/.config/hoved/claude, lagt af hoved-auto.sh) foretrækkes — samme CLI som "kør hoved"
+STABIL="$HOME/.config/hoved/claude"; [ -x "$STABIL" ] && CLAUDE_BIN="$STABIL"
 [ -x "$CLAUDE_BIN" ] || { echo "❌ claude CLI ikke fundet"; exit 1; }
 
 /usr/bin/python3 -c '
@@ -38,12 +42,12 @@ for f in json.load(open(sys.argv[1])):
 while IFS=$'\t' read -r FID FTYPE FNAVN; do
   echo "— $FNAVN ($FTYPE)…"
   { echo "Søg på nettet efter KOMMENDE events for \"$FNAVN\" ($FTYPE, Danmark). I dag er $IDAG."
-    echo "band → kommende koncerter/turnédatoer. spillested → programmet/plakaten de næste par måneder."
+    echo "band → kommende koncerter/turnédatoer. spillested → programmet/plakaten de næste par måneder: start på stedets EGEN hjemmeside/program-side og tag alle datoer dér."
     echo "museum → udstillinger: brug åbningsdatoen hvis den er fremtidig, ellers udstillingens slutdato."
     echo "restaurant/popup → særlige arrangementer, popup-datoer, events."
     echo "Svar KUN med et JSON-array, ingen markdown og ingen forklaring, på formen:"
     echo '[{"titel":"…","sted":"…","dato":"ÅÅÅÅ-MM-DD","url":"…","kilde":"…"}]'
-    echo "Højst 8 events, kun dato >= $IDAG, kun events du faktisk fandt på nettet (gæt aldrig datoer)."
+    echo "Højst 15 events (de nærmeste først), kun dato >= $IDAG, kun events du faktisk fandt på nettet (gæt aldrig datoer)."
     echo "kilde = sitet du fandt det på (fx vega.dk). Tomt array [] hvis intet findes."
   } | "$CLAUDE_BIN" -p --model sonnet --allowedTools "WebSearch,WebFetch" > "$TMP/svar.txt" 2>/dev/null
 
