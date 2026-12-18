@@ -3,7 +3,9 @@
 # Henter de fulgte (bands/spillesteder/museer/restauranter/popups) fra /api/foelger,
 # beder claude CLI søge nettet efter kommende events pr. fulgt, og POSTer fundene
 # til /api/events — workeren dedupper på titel+dato+sted, så scriptet kan køres igen og igen.
-# Kør manuelt: ./soeg-events.sh — eller automatisk hver morgen via launchd (install-events.sh).
+# Kør manuelt: ./soeg-events.sh [del-af-navn]  (fx ./soeg-events.sh montmartre = kun den) —
+# eller automatisk hver morgen via launchd (install-events.sh).
+# Faste programkilder (JavaScript-sider som søgningen ikke kan læse) står i event-kilder.tsv.
 # Log: ~/Library/Logs/hoved-events.log
 API="https://lightcrew-api.thomas-5c5.workers.dev"
 # API'et er privat — nøglefil som synk-kontakter.sh (samme nøgle som worker-secret KONTAKT_NOEGLE)
@@ -12,6 +14,9 @@ NOEGLE_FIL="$HOME/.config/hoved/noegle"
 NOEGLE=$(cat "$NOEGLE_FIL")
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 IDAG=$(date +%F)
+FILTER="${1:-}"
+KILDER="$(cd "$(dirname "$0")" && pwd)/event-kilder.tsv"
+UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
 echo "=== $(date '+%F %T') søg events ==="
 
 curl -s "$API/api/foelger" -H "Authorization: Bearer $NOEGLE" > "$TMP/foelger.json" || { echo "❌ Kunne ikke hente de fulgte"; exit 1; }
@@ -40,14 +45,43 @@ for f in json.load(open(sys.argv[1])):
 ' "$TMP/foelger.json" > "$TMP/liste.tsv"
 
 while IFS=$'\t' read -r FID FTYPE FNAVN; do
+  if [ -n "$FILTER" ] && ! print -r -- "$FNAVN" | grep -qi -- "$FILTER"; then continue; fi
   echo "— $FNAVN ($FTYPE)…"
+  # Fast programkilde? Hent siden som tekst (cookie-jar + browser-UA klarer fx billetten.dk's kø-omdirigering)
+  KILDE_URL=""; KILDE_TEKST=""
+  if [ -f "$KILDER" ]; then
+    KILDE_URL=$(grep -v '^#' "$KILDER" | while IFS=$'\t' read -r NOEGLE URL; do
+      [ -n "$NOEGLE" ] && print -r -- "$FNAVN" | grep -qi -- "$NOEGLE" && { print -r -- "$URL"; break; }; done)
+  fi
+  if [ -n "$KILDE_URL" ]; then
+    rm -f "$TMP/jar"
+    if curl -sL -c "$TMP/jar" -b "$TMP/jar" --max-redirs 8 -A "$UA" -o "$TMP/kilde.html" "$KILDE_URL" && [ -s "$TMP/kilde.html" ]; then
+      KILDE_TEKST=$(/usr/bin/python3 - "$TMP/kilde.html" <<'PY'
+import re,html,sys
+s=open(sys.argv[1],encoding='utf-8',errors='ignore').read()
+t=re.sub(r'<script.*?</script>|<style.*?</style>','',s,flags=re.S)
+t=html.unescape(re.sub(r'<[^>]+>','\n',t)); t=re.sub(r'[ \t]+',' ',t); t=re.sub(r'\n\s*\n+','\n',t).strip()
+print(t[:14000])
+PY
+)
+      echo "  kilde: $KILDE_URL ($(print -r -- "$KILDE_TEKST" | wc -c | tr -d ' ') tegn)"
+    else
+      echo "  ⚠️ kunne ikke hente $KILDE_URL — søger på nettet i stedet"
+    fi
+  fi
+  MAKS=15; [ -n "$KILDE_TEKST" ] && MAKS=40
   { echo "Søg på nettet efter KOMMENDE events for \"$FNAVN\" ($FTYPE, Danmark). I dag er $IDAG."
+    if [ -n "$KILDE_TEKST" ]; then
+      echo "PRIMÆR KILDE — stedets egen programside ($KILDE_URL) hentet i dag som tekst. Tag ALLE kommende events herfra; websøgning er kun til supplement:"
+      echo "----- START PROGRAMSIDE -----"; print -r -- "$KILDE_TEKST"; echo "----- SLUT PROGRAMSIDE -----"
+      echo "Datoer kan stå som 'Lør. 19/12/26' (dag/måned/år) eller 'Onsdag 3. feb. 2027'. Står der et datointerval (fx 'Fre. 05/02/27 - Lør. 06/02/27'), så lav ét event pr. dato i intervallet, dog højst 4 datoer. sted = \"$FNAVN\", url = $KILDE_URL, kilde = $(print -r -- "$KILDE_URL" | sed -E 's#https?://##; s#/.*##')."
+    fi
     echo "band → kommende koncerter/turnédatoer. spillested → programmet/plakaten de næste par måneder: start på stedets EGEN hjemmeside/program-side og tag alle datoer dér."
     echo "museum → udstillinger: brug åbningsdatoen hvis den er fremtidig, ellers udstillingens slutdato."
     echo "restaurant/popup → særlige arrangementer, popup-datoer, events."
     echo "Svar KUN med et JSON-array, ingen markdown og ingen forklaring, på formen:"
     echo '[{"titel":"…","sted":"…","dato":"ÅÅÅÅ-MM-DD","url":"…","kilde":"…"}]'
-    echo "Højst 15 events (de nærmeste først), kun dato >= $IDAG, kun events du faktisk fandt på nettet (gæt aldrig datoer)."
+    echo "Højst $MAKS events (de nærmeste først), kun dato >= $IDAG, kun events du faktisk fandt på nettet eller i programsiden (gæt aldrig datoer)."
     echo "kilde = sitet du fandt det på (fx vega.dk). Tomt array [] hvis intet findes."
   } | "$CLAUDE_BIN" -p --model sonnet --allowedTools "WebSearch,WebFetch" > "$TMP/svar.txt" 2>"$TMP/fejl.txt"
   if [ ! -s "$TMP/svar.txt" ]; then
