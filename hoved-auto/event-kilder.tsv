@@ -1,0 +1,4 @@
+# Faste programkilder til soeg-events.sh: <del af navnet (små bogstaver)>	<URL der kan hentes med curl>
+# Bruges når stedets egen side er en JavaScript-side, som websøgningen ikke kan læse.
+# Teksten fra siden gives til claude som primær kilde; dedup sker stadig i API'et.
+montmartre	https://jazzhusmontmartre.billetten.dk/

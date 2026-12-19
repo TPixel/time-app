@@ -133,7 +133,7 @@ h1{font-size:24px;font-weight:800;margin:2px 0 2px;letter-spacing:.3px}
       <div class="s-row"><div><div class="s-lbl">Pause pr. dag</div><div class="s-desc">Ubetalt pause trækkes fra (som appen)</div></div>
         <div class="seg" style="width:150px" id="seg-pause"><button class="seg-opt on" onclick="setPause(30)">30 min</button><button class="seg-opt" onclick="setPause(0)">Ingen</button></div></div>
       <div class="s-row"><div><div class="s-lbl">Mindsteløn §3</div><div class="s-desc">Kr/uge (40 t) — grundlag for timeløn-tjek</div></div>
-        <input class="s-inp" type="number" id="i-mindste" value="10380" inputmode="numeric" oninput="render()"></div>
+        <input class="s-inp" type="number" id="i-mindste" value="" placeholder="Indtast løn" inputmode="numeric" oninput="render()"></div>
       <div class="s-row"><div><div class="s-lbl">Personligt tillæg</div><div class="s-desc">Kr/uge — uden for OT-grundlag</div></div>
         <input class="s-inp" type="number" id="i-pers" value="0" inputmode="numeric" oninput="render()"></div>
       <div class="s-row"><div><div class="s-lbl">Overarbejde varslet?</div><div class="s-desc">Varslet: +50/+60/+135% · uvarslet: +75/+100/+135%</div></div>
@@ -333,8 +333,18 @@ function render(){
   w.querySelector('.em').textContent=w.className.includes('grn')?'✓':'⚠︎';
 
   const m=mindste/40;
-  const tl=[...h1,...h2].reduce((a,h)=>a+dayPay(h,m),0)+pers*2;
   const kl=belob*2;
+  // Ingen mindsteløn indtastet — vis besked i stedet for misvisende sammenligning mod 0 kr
+  if(mindste<=0){
+    $('v-time').textContent='— kr';
+    $('v-klump').textContent=kr(kl)+' kr';
+    $('bf-time').style.width='0%';$('bf-klump').style.width='0%';
+    const v0=$('verdict');v0.className='verdict';v0.innerHTML='<b>Indtast din mindsteløn</b> ovenfor for at sammenligne klumpen mod timeløn + OT.';
+    $('fair-mini').innerHTML='<b>§3.9-tjek vises når mindstelønnen er indtastet.</b>';
+    $('afs-val').textContent=afsVal;
+    return;
+  }
+  const tl=[...h1,...h2].reduce((a,h)=>a+dayPay(h,m),0)+pers*2;
   $('v-time').textContent=kr(tl)+' kr';$('v-klump').textContent=kr(kl)+' kr';
   const mx=Math.max(tl,kl)||1;$('bf-time').style.width=(tl/mx*100)+'%';$('bf-klump').style.width=(kl/mx*100)+'%';
   const diff=kl-tl,v=$('verdict');
