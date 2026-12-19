@@ -12,6 +12,10 @@ API="https://lightcrew-api.thomas-5c5.workers.dev"
 NOEGLE_FIL="$HOME/.config/hoved/noegle"
 [ -f "$NOEGLE_FIL" ] || { echo "❌ Mangler $NOEGLE_FIL"; exit 1; }
 NOEGLE=$(cat "$NOEGLE_FIL")
+# livstegn til bogen (System → Forbindelse; System-fanen pulserer rødt hvis det udebliver eller fejler)
+puls(){ curl -s -m 15 -X POST "$API/api/hoved/puls/events" -H "Authorization: Bearer $NOEGLE" -H 'Content-Type: application/json' \
+  --data "$(/usr/bin/python3 -c 'import json,sys;print(json.dumps({"ok":sys.argv[1]=="true","besked":sys.argv[2]}))' "$1" "$2")" >/dev/null 2>&1 || true; }
+TOTAL_NYE=0
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 IDAG=$(date +%F)
 FILTER="${1:-}"
@@ -89,6 +93,7 @@ PY
     if grep -qi 'authenticate\|not logged in\|time limit' "$TMP/fejl.txt"; then
       echo "❌ claude er logget ud — kør 'claude auth login' i Terminal (eller 'claude setup-token' til ubemandede kørsler), og kør scriptet igen"
       osascript -e 'display notification "Kør »claude auth login« i Terminal, så event-søgningen virker igen." with title "Paperhead: Events kan ikke søges (claude logget ud)"' 2>/dev/null || true
+      puls false "claude er logget ud — kør claude auth login"
       exit 2
     fi
   fi
@@ -115,5 +120,7 @@ PY
 
   SVAR=$(curl -s -X POST "$API/api/events" -H "Authorization: Bearer $NOEGLE" -H 'Content-Type: application/json' --data-binary @"$TMP/post.json")
   echo "  → $SVAR"
+  N=$(print -r -- "$SVAR" | sed -nE 's/.*"nye":([0-9]+).*/\1/p'); TOTAL_NYE=$((TOTAL_NYE + ${N:-0}))
 done < "$TMP/liste.tsv"
+[ -z "$FILTER" ] && puls true "$TOTAL_NYE nye events"
 echo "✅ Færdig — se fanen 🎭 Events i bogen"
